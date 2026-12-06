@@ -1,22 +1,48 @@
 "use client";
 
-import { type FormEvent, useMemo, useState } from "react";
+import { Suspense, type FormEvent, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { ChefHat } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { ChefHat, Globe2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 
 type AuthMode = "sign-in" | "sign-up";
 
 export default function LoginPage() {
+  return (
+    <Suspense
+      fallback={
+        <main className="flex min-h-screen items-center justify-center bg-[#fbfaf7] px-5">
+          <p role="status" className="text-sm text-[#777d70]">
+            Loading sign-in...
+          </p>
+        </main>
+      }
+    >
+      <LoginForm />
+    </Suspense>
+  );
+}
+
+function LoginForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const callbackError = searchParams.get("error") === "oauth-callback";
   const supabase = useMemo(() => createClient(), []);
   const [mode, setMode] = useState<AuthMode>("sign-in");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(() =>
+    callbackError
+      ? "Google sign-in could not be completed. Please try again."
+      : null,
+  );
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (callbackError) router.replace("/login", { scroll: false });
+  }, [callbackError, router]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -70,6 +96,40 @@ export default function LoginPage() {
           : "Authentication could not be completed. Please try again.",
       );
     } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  async function handleGoogleSignIn() {
+    setErrorMessage(null);
+    setSuccessMessage(null);
+
+    if (!supabase) {
+      setErrorMessage(
+        "Authentication is not configured. Add your Supabase URL and publishable key to .env.local.",
+      );
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo: `${window.location.origin}/auth/callback`,
+        },
+      });
+
+      if (error) {
+        setErrorMessage(error.message);
+        setIsSubmitting(false);
+      }
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error
+          ? error.message
+          : "Google sign-in could not be started. Please try again.",
+      );
       setIsSubmitting(false);
     }
   }
@@ -129,6 +189,21 @@ export default function LoginPage() {
             {successMessage}
           </p>
         )}
+
+        <button
+          type="button"
+          onClick={() => void handleGoogleSignIn()}
+          disabled={!supabase || isSubmitting}
+          className="mb-5 flex h-12 w-full items-center justify-center gap-2 rounded-full border border-[#dedfd6] bg-white text-sm font-bold text-[#3d443a] transition hover:bg-[#f8f8f5] disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <Globe2 size={17} />
+          {isSubmitting ? "Opening Google..." : "Continue with Google"}
+        </button>
+        <div className="mb-5 flex items-center gap-3 text-xs text-[#9a9f93]">
+          <span aria-hidden="true" className="h-px flex-1 bg-[#e5e4dc]" />
+          <span>or continue with email</span>
+          <span aria-hidden="true" className="h-px flex-1 bg-[#e5e4dc]" />
+        </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>

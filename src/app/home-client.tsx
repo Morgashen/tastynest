@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import type { User } from "@supabase/supabase-js";
 import { createClient as createSupabaseClient } from "@/lib/supabase/client";
 import { additionalRecipes } from "@/lib/additional-recipes";
 import type { Recipe, RecipeImageCredit } from "@/lib/recipe-types";
@@ -16,6 +17,7 @@ import {
   LogOut,
   Minus,
   Plus,
+  Play,
   Search,
   Clock3,
   Star,
@@ -83,6 +85,19 @@ export type HomeProps = {
   initialPlanError: string | null;
 };
 
+function getUserDisplayName(user: User) {
+  const metadataName = [
+    user.user_metadata.full_name,
+    user.user_metadata.name,
+    user.user_metadata.given_name,
+  ].find(
+    (value): value is string =>
+      typeof value === "string" && value.trim().length > 0,
+  );
+
+  return metadataName?.trim() || user.email?.split("@")[0] || "Your account";
+}
+
 const featuredRecipes: Recipe[] = [
   {
     id: 1,
@@ -94,6 +109,12 @@ const featuredRecipes: Recipe[] = [
     rating: 4.9,
     image:
       "https://images.unsplash.com/photo-1473093295043-cdd812d0e601?auto=format&fit=crop&w=900&q=85",
+    videoPreview: {
+      title: "Serving Parmesan cheese in spaghetti bolognese",
+      url: "https://assets.mixkit.co/videos/12171/12171-360.mp4",
+      sourceUrl:
+        "https://mixkit.co/free-stock-video/serving-parmesan-cheese-in-spaghetti-bolognese-close-up-engraving-12171/",
+    },
     ingredients: [
       "200 g dried pasta",
       "1 tbsp olive oil",
@@ -207,6 +228,12 @@ const featuredRecipes: Recipe[] = [
     rating: 4.8,
     image:
       "https://images.unsplash.com/photo-1488477181946-6428a0291777?auto=format&fit=crop&w=900&q=85",
+    videoPreview: {
+      title: "Preparing a bowl with yogurt and fruit",
+      url: "https://assets.mixkit.co/videos/43925/43925-360.mp4",
+      sourceUrl:
+        "https://mixkit.co/free-stock-video/preparing-a-bowl-with-yogurt-and-fruit-43925/",
+    },
     ingredients: [
       "300 g thick Greek yogurt",
       "75 g blueberries",
@@ -233,6 +260,12 @@ const featuredRecipes: Recipe[] = [
     rating: 4.6,
     image:
       "https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&w=900&q=85",
+    videoPreview: {
+      title: "Top view of a woman slicing vegetables",
+      url: "https://assets.mixkit.co/videos/40524/40524-360.mp4",
+      sourceUrl:
+        "https://mixkit.co/free-stock-video/top-view-of-a-woman-slicing-vegetables-40524/",
+    },
     ingredients: [
       "2 ripe tomatoes, cut into wedges",
       "1/2 cucumber, thickly sliced",
@@ -797,12 +830,14 @@ export default function Home({
   const [category, setCategory] = useState("All");
   const [favorites, setFavorites] = useState<number[]>([]);
   const [selectedRecipe, setSelectedRecipe] = useState<Recipe | null>(null);
+  const [previewVideoError, setPreviewVideoError] = useState(false);
   const [selectedServings, setSelectedServings] = useState(1);
   const [mealPlan, setMealPlan] = useState(initialPlanState.mealPlan);
   const [selectedDay, setSelectedDay] = useState("Friday");
   const [addingMealForDay, setAddingMealForDay] = useState<string | null>(null);
   const [showPlanner, setShowPlanner] = useState(false);
   const [userId, setUserId] = useState(initialUserId);
+  const [userName, setUserName] = useState<string | null>(null);
   const [authResolved, setAuthResolved] = useState(false);
   const [authMessage, setAuthMessage] = useState(initialAuthMessage);
   const [planError, setPlanError] = useState(
@@ -815,6 +850,7 @@ export default function Home({
   const authReady = !supabase || authResolved;
 
   function openRecipe(recipe: Recipe) {
+    setPreviewVideoError(false);
     setSelectedServings(recipe.servings);
     setSelectedRecipe(recipe);
   }
@@ -827,10 +863,13 @@ export default function Home({
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
       if (!active) return;
-      setUserId(session?.user.id ?? null);
+      const user = session?.user ?? null;
+      setUserId(user?.id ?? null);
+      setUserName(user ? getUserDisplayName(user) : null);
       setAuthResolved(true);
       setPlanError(null);
       if (!session) {
+        setFavorites([]);
         setMealPlan({});
         setLoadedUserId(null);
       }
@@ -843,18 +882,25 @@ export default function Home({
         if (error) {
           if (error.name === "AuthSessionMissingError") {
             setUserId(null);
+            setUserName(null);
+            setFavorites([]);
             setMealPlan({});
             setLoadedUserId(null);
             setAuthMessage(null);
             return;
           }
+          setUserId(null);
+          setUserName(null);
           setAuthMessage(`Could not verify your account: ${error.message}`);
           return;
         }
         setUserId(data.user?.id ?? null);
+        setUserName(data.user ? getUserDisplayName(data.user) : null);
       })
       .catch((error: unknown) => {
         if (!active) return;
+        setUserId(null);
+        setUserName(null);
         setAuthMessage(
           error instanceof Error
             ? `Could not verify your account: ${error.message}`
@@ -935,6 +981,17 @@ export default function Home({
   }, [query, category]);
 
   function toggleFavorite(id: number) {
+    if (!authReady) {
+      setAuthMessage(
+        "Checking your sign-in status. Please try again in a moment.",
+      );
+      return;
+    }
+    if (!userId) {
+      router.push("/login");
+      return;
+    }
+
     setFavorites((current) =>
       current.includes(id)
         ? current.filter((favoriteId) => favoriteId !== id)
@@ -1035,6 +1092,8 @@ export default function Home({
 
       setAuthMessage(null);
       setUserId(null);
+      setUserName(null);
+      setFavorites([]);
       setLoadedUserId(null);
       setMealPlan({});
       router.refresh();
@@ -1075,14 +1134,22 @@ export default function Home({
 
           <div className="flex items-center gap-2">
             {userId ? (
-              <button
-                onClick={() => void signOut()}
-                className="flex h-10 items-center gap-2 rounded-full border border-[#dedfd6] px-3 text-sm font-semibold text-[#697064] transition hover:border-[#bdc5b6]"
-                aria-label="Sign out"
-              >
-                <LogOut size={16} />
-                <span className="hidden sm:inline">Sign out</span>
-              </button>
+              <>
+                <span
+                  className="hidden max-w-32 truncate text-sm font-medium text-[#697064] sm:inline"
+                  title={userName ?? undefined}
+                >
+                  {userName ?? "Signed in"}
+                </span>
+                <button
+                  onClick={() => void signOut()}
+                  className="flex h-10 items-center gap-2 rounded-full border border-[#dedfd6] px-3 text-sm font-semibold text-[#697064] transition hover:border-[#bdc5b6]"
+                  aria-label="Sign out"
+                >
+                  <LogOut size={16} />
+                  <span className="hidden sm:inline">Sign out</span>
+                </button>
+              </>
             ) : (
               <Link
                 href="/login"
@@ -1233,6 +1300,12 @@ export default function Home({
                       Popular
                     </span>
                   )}
+                  {recipe.videoPreview && (
+                    <span className="absolute bottom-4 left-4 flex items-center gap-1.5 rounded-full bg-[#fbfaf7]/95 px-3 py-1.5 text-xs font-bold text-[#526b49] backdrop-blur">
+                      <Play size={13} fill="currentColor" />
+                      Video preview
+                    </span>
+                  )}
                 </button>
 
                 {recipe.imageCredit && (
@@ -1257,15 +1330,20 @@ export default function Home({
                     </button>
                     <button
                       onClick={() => toggleFavorite(recipe.id)}
+                      disabled={!authReady}
                       className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition ${
                         favorites.includes(recipe.id)
                           ? "border-[#a5b29e] bg-[#edf1e9] text-[#526b49]"
                           : "border-[#e3e4dc] text-[#969b91] hover:text-[#526b49]"
                       }`}
                       aria-label={
-                        favorites.includes(recipe.id)
-                          ? "Remove from favorites"
-                          : "Add to favorites"
+                        !authReady
+                          ? "Checking sign-in status"
+                          : !userId
+                          ? "Sign in to add to favorites"
+                          : favorites.includes(recipe.id)
+                            ? "Remove from favorites"
+                            : "Add to favorites"
                       }
                     >
                       <Heart
@@ -1320,13 +1398,31 @@ export default function Home({
         >
           <div className="max-h-[92vh] w-full max-w-[760px] overflow-y-auto rounded-t-[28px] bg-[#fbfaf7] shadow-2xl sm:rounded-[28px]">
             <div className="relative h-[280px]">
-              <Image
-                src={selectedRecipe.image}
-                alt={selectedRecipe.title}
-                fill
-                sizes="(max-width: 760px) 100vw, 760px"
-                className="h-full w-full object-cover"
-              />
+              {selectedRecipe.videoPreview && !previewVideoError ? (
+                <video
+                  key={selectedRecipe.id}
+                  controls
+                  preload="none"
+                  poster={selectedRecipe.image}
+                  onError={() => setPreviewVideoError(true)}
+                  className="h-full w-full bg-[#222] object-contain"
+                  aria-label={`${selectedRecipe.title} video preview`}
+                >
+                  <source
+                    src={selectedRecipe.videoPreview.url}
+                    type="video/mp4"
+                  />
+                  Your browser does not support embedded videos.
+                </video>
+              ) : (
+                <Image
+                  src={selectedRecipe.image}
+                  alt={selectedRecipe.title}
+                  fill
+                  sizes="(max-width: 760px) 100vw, 760px"
+                  className="h-full w-full object-cover"
+                />
+              )}
               <button
                 onClick={() => setSelectedRecipe(null)}
                 className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-[#5d6458] backdrop-blur"
@@ -1335,6 +1431,22 @@ export default function Home({
                 <X size={18} />
               </button>
             </div>
+            {selectedRecipe.videoPreview && (
+              <p
+                role={previewVideoError ? "status" : undefined}
+                className="px-6 pt-3 text-[10px] leading-4 text-[#858b7e] sm:px-8"
+              >
+                {previewVideoError ? "Video preview unavailable. " : "Video: "}
+                <a
+                  href={selectedRecipe.videoPreview.sourceUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline underline-offset-2"
+                >
+                  {selectedRecipe.videoPreview.title} — Mixkit
+                </a>
+              </p>
+            )}
             {selectedRecipe.imageCredit && (
               <RecipeImageAttribution
                 credit={selectedRecipe.imageCredit}

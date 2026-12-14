@@ -8,6 +8,12 @@ export type RecipeImageCredit = {
   licenseUrl: string;
 };
 
+export type RecipeVideoPreview = {
+  title: string;
+  url: string;
+  sourceUrl: string;
+};
+
 export type Recipe = {
   id: number;
   title: string;
@@ -18,6 +24,7 @@ export type Recipe = {
   rating: number;
   image: string;
   imageCredit?: RecipeImageCredit;
+  videoPreview?: RecipeVideoPreview;
   ingredients: string[];
   instructions: string[];
   tip: string;

@@ -30,6 +30,7 @@ function LoginForm() {
   const callbackError = searchParams.get("error") === "oauth-callback";
   const supabase = useMemo(() => createClient(), []);
   const [mode, setMode] = useState<AuthMode>("sign-in");
+  const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [errorMessage, setErrorMessage] = useState<string | null>(() =>
@@ -56,13 +57,20 @@ function LoginForm() {
       return;
     }
 
+    if (mode === "sign-up" && !name.trim()) {
+      setErrorMessage("Enter your name to create an account.");
+      return;
+    }
+
     setIsSubmitting(true);
     try {
       const normalizedEmail = email.trim().toLowerCase();
       if (mode === "sign-up") {
+        const fullName = name.trim();
         const { data, error } = await supabase.auth.signUp({
           email: normalizedEmail,
           password,
+          options: { data: { full_name: fullName } },
         });
 
         if (error) {
@@ -206,6 +214,27 @@ function LoginForm() {
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
+          {mode === "sign-up" && (
+            <div>
+              <label
+                htmlFor="full-name"
+                className="mb-1.5 block text-sm font-semibold text-[#4d5548]"
+              >
+                Name
+              </label>
+              <input
+                id="full-name"
+                type="text"
+                autoComplete="name"
+                required
+                maxLength={80}
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                className="h-12 w-full rounded-xl border border-[#dedfd6] px-4 text-sm outline-none transition focus:border-[#809176]"
+                placeholder="Your name"
+              />
+            </div>
+          )}
           <div>
             <label
               htmlFor="email"

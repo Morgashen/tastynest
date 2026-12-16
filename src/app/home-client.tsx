@@ -94,12 +94,25 @@ type UserRecipeRatingState = {
   saving: boolean;
 };
 
+type UserFavoritesState = {
+  userId: string;
+  recipeIds: number[];
+  error: string | null;
+};
+
 function userRecipeRatingMatches(
   state: UserRecipeRatingState | null,
   userId: string,
   recipeId: number,
 ): state is UserRecipeRatingState {
   return state?.userId === userId && state.recipeId === recipeId;
+}
+
+function userFavoritesMatch(
+  state: UserFavoritesState | null,
+  userId: string,
+): state is UserFavoritesState {
+  return state?.userId === userId;
 }
 
 function getUserDisplayName(user: User) {
@@ -657,6 +670,7 @@ const featuredRecipes: Recipe[] = [
 const recipes: Recipe[] = [...featuredRecipes, ...additionalRecipes];
 
 const categories = ["All", "Popular", "Breakfast", "Lunch", "Dinner"];
+const noFavorites: number[] = [];
 const daysOfWeek = [
   "Monday",
   "Tuesday",
@@ -845,7 +859,12 @@ export default function Home({
   );
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("All");
-  const [favorites, setFavorites] = useState<number[]>([]);
+  const [showFavorites, setShowFavorites] = useState(false);
+  const [userFavoritesState, setUserFavoritesState] =
+    useState<UserFavoritesState | null>(null);
+  const [pendingFavoriteId, setPendingFavoriteId] = useState<number | null>(
+    null,
+  );
   const [selectedRecipe, setSelectedRecipe] = useState<Recipe | null>(null);
   const [previewVideoError, setPreviewVideoError] = useState(false);
   const [selectedServings, setSelectedServings] = useState(1);
@@ -867,6 +886,13 @@ export default function Home({
   );
   const [isUpdatingPlan, setIsUpdatingPlan] = useState(false);
   const authReady = !supabase || authResolved;
+  const currentUserFavoritesState =
+    userId && userFavoritesMatch(userFavoritesState, userId)
+      ? userFavoritesState
+      : null;
+  const favorites = currentUserFavoritesState?.recipeIds ?? noFavorites;
+  const isLoadingFavorites = !!userId && !currentUserFavoritesState;
+  const favoritesError = currentUserFavoritesState?.error ?? null;
   const selectedRecipeId = selectedRecipe?.id ?? null;
   const currentUserRatingState =
     selectedRecipe && userId && userRecipeRatingMatches(
@@ -903,7 +929,8 @@ export default function Home({
       setAuthResolved(true);
       setPlanError(null);
       if (!session) {
-        setFavorites([]);
+        setUserFavoritesState(null);
+        setShowFavorites(false);
         setMealPlan({});
         setLoadedUserId(null);
       }
@@ -917,7 +944,8 @@ export default function Home({
           if (error.name === "AuthSessionMissingError") {
             setUserId(null);
             setUserName(null);
-            setFavorites([]);
+            setUserFavoritesState(null);
+            setShowFavorites(false);
             setMealPlan({});
             setLoadedUserId(null);
             setAuthMessage(null);
@@ -950,6 +978,66 @@ export default function Home({
       subscription.unsubscribe();
     };
   }, [supabase]);
+
+  useEffect(() => {
+    if (!authReady || !supabase || !userId) return;
+
+    let active = true;
+    void (async () => {
+      try {
+        const { data, error } = await supabase
+          .from("favorite_recipes")
+          .select("recipe_key")
+          .eq("user_id", userId);
+
+        if (!active) return;
+        if (error) {
+          setUserFavoritesState({
+            userId,
+            recipeIds: [],
+            error: `Could not load your favorites: ${error.message}`,
+          });
+          return;
+        }
+
+        const favoriteIds: number[] = [];
+        for (const row of data ?? []) {
+          if (
+            !Number.isInteger(row.recipe_key) ||
+            !recipes.some((recipe) => recipe.id === row.recipe_key)
+          ) {
+            setUserFavoritesState({
+              userId,
+              recipeIds: [],
+              error: "Your saved favorites contain invalid recipe data.",
+            });
+            return;
+          }
+          favoriteIds.push(row.recipe_key);
+        }
+
+        setUserFavoritesState({
+          userId,
+          recipeIds: favoriteIds,
+          error: null,
+        });
+      } catch (error) {
+        if (!active) return;
+        setUserFavoritesState({
+          userId,
+          recipeIds: [],
+          error:
+            error instanceof Error
+              ? `Could not load your favorites: ${error.message}`
+              : "Could not load your favorites.",
+        });
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [authReady, supabase, userId]);
 
   useEffect(() => {
     if (selectedRecipeId === null || !authReady || !userId || !supabase) return;
@@ -1066,6 +1154,8 @@ export default function Home({
     const normalized = query.toLowerCase().trim();
     return recipes
       .filter((recipe) => {
+        const matchesFavorites =
+          !showFavorites || favorites.includes(recipe.id);
         const matchesCategory =
           category === "All" ||
           (category === "Popular"
@@ -1077,16 +1167,103 @@ export default function Home({
           recipe.ingredients.some((ingredient) =>
             ingredient.toLowerCase().includes(normalized),
           );
-        return matchesCategory && matchesQuery;
+        return matchesFavorites && matchesCategory && matchesQuery;
       })
       .sort((first, second) =>
         category === "Popular"
           ? second.rating - first.rating
           : first.id - second.id,
       );
-  }, [query, category]);
+  }, [category, favorites, query, showFavorites]);
 
-  function toggleFavorite(id: number) {
+  async function toggleFavorite(id: number) {
+    if (!authReady) {
+      setAuthMessage(
+        "Checking your sign-in status. Please try again in a moment.",
+      );
+      return;
+    }
+    if (!userId) {
+      router.push("/login");
+      return;
+    }
+    if (!supabase) {
+      setUserFavoritesState({
+        userId,
+        recipeIds: favorites,
+        error: "Supabase is not configured. See the setup instructions.",
+      });
+      return;
+    }
+    if (isLoadingFavorites) {
+      setUserFavoritesState({
+        userId,
+        recipeIds: [],
+        error: "Your favorites are still loading. Please try again.",
+      });
+      return;
+    }
+
+    setPendingFavoriteId(id);
+    setUserFavoritesState((current) =>
+      userFavoritesMatch(current, userId)
+        ? { ...current, error: null }
+        : current,
+    );
+    try {
+      const isFavorite = favorites.includes(id);
+      const result = isFavorite
+        ? await supabase
+            .from("favorite_recipes")
+            .delete()
+            .eq("user_id", userId)
+            .eq("recipe_key", id)
+        : await supabase.from("favorite_recipes").upsert(
+            { user_id: userId, recipe_key: id },
+            { onConflict: "user_id,recipe_key" },
+          );
+
+      if (result.error) {
+        setUserFavoritesState((current) =>
+          userFavoritesMatch(current, userId)
+            ? {
+                ...current,
+                error: `Could not update your favorites: ${result.error.message}`,
+              }
+            : current,
+        );
+        return;
+      }
+
+      setUserFavoritesState((current) =>
+        userFavoritesMatch(current, userId)
+          ? {
+              userId,
+              recipeIds: isFavorite
+                ? current.recipeIds.filter((favoriteId) => favoriteId !== id)
+                : [...current.recipeIds, id],
+              error: null,
+            }
+          : current,
+      );
+    } catch (error) {
+      setUserFavoritesState((current) =>
+        userFavoritesMatch(current, userId)
+          ? {
+              ...current,
+              error:
+                error instanceof Error
+                  ? `Could not update your favorites: ${error.message}`
+                  : "Could not update your favorites.",
+            }
+          : current,
+      );
+    } finally {
+      setPendingFavoriteId(null);
+    }
+  }
+
+  function openFavorites() {
     if (!authReady) {
       setAuthMessage(
         "Checking your sign-in status. Please try again in a moment.",
@@ -1098,11 +1275,9 @@ export default function Home({
       return;
     }
 
-    setFavorites((current) =>
-      current.includes(id)
-        ? current.filter((favoriteId) => favoriteId !== id)
-        : [...current, id],
-    );
+    setShowFavorites(true);
+    setCategory("All");
+    setQuery("");
   }
 
   async function saveRecipeRating(rating: number) {
@@ -1201,6 +1376,7 @@ export default function Home({
     try {
       const { error } = await supabase.from("meal_plans").upsert(
         {
+          user_id: userId,
           day_of_week: selectedDay,
           meal_type: recipe.category.toLowerCase(),
           recipe_key: recipe.id,
@@ -1276,7 +1452,8 @@ export default function Home({
       setAuthMessage(null);
       setUserId(null);
       setUserName(null);
-      setFavorites([]);
+      setUserFavoritesState(null);
+      setShowFavorites(false);
       setLoadedUserId(null);
       setMealPlan({});
       router.refresh();
@@ -1312,7 +1489,14 @@ export default function Home({
           <nav className="hidden items-center gap-8 text-sm font-medium text-[#697064] md:flex">
             <button className="text-[#2f4230]">Discover</button>
             <button onClick={() => setShowPlanner(true)}>Meal plan</button>
-            <button>Favorites</button>
+            <button
+              type="button"
+              onClick={openFavorites}
+              aria-pressed={showFavorites}
+              className={showFavorites ? "text-[#2f4230]" : undefined}
+            >
+              Favorites
+            </button>
           </nav>
 
           <div className="flex items-center gap-2">
@@ -1343,6 +1527,21 @@ export default function Home({
                 <span className="hidden sm:inline">Sign in</span>
               </Link>
             )}
+            <button
+              type="button"
+              onClick={openFavorites}
+              disabled={!authReady}
+              className={`flex h-10 items-center gap-2 rounded-full border px-3 text-sm font-semibold transition md:hidden ${
+                showFavorites
+                  ? "border-[#a5b29e] bg-[#edf1e9] text-[#526b49]"
+                  : "border-[#dedfd6] text-[#697064] hover:border-[#bdc5b6]"
+              }`}
+              aria-label="Show favorites"
+              aria-pressed={showFavorites}
+            >
+              <Heart size={16} />
+              <span className="hidden sm:inline">Favorites</span>
+            </button>
             <button
               onClick={() => setShowPlanner(true)}
               className="flex h-11 items-center gap-2 rounded-full bg-[#526b49] px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#455d3e]"
@@ -1401,7 +1600,10 @@ export default function Home({
             {categories.map((item) => (
               <button
                 key={item}
-                onClick={() => setCategory(item)}
+                onClick={() => {
+                  setCategory(item);
+                  setShowFavorites(false);
+                }}
                 className={`h-10 whitespace-nowrap rounded-full px-5 text-sm font-semibold transition ${
                   category === item
                     ? "bg-[#526b49] text-white"
@@ -1420,14 +1622,20 @@ export default function Home({
               className="text-[27px] font-semibold text-[#30382f]"
               style={{ fontFamily: "var(--font-playfair)" }}
             >
-              {category === "Popular"
+              {showFavorites
+                ? "My favorite recipes"
+                : category === "Popular"
                 ? "Most-loved recipes"
                 : category === "All"
                   ? "Fresh from the kitchen"
                   : `${category} favorites`}
             </h2>
             <p className="mt-1 text-sm text-[#858b7e]">
-              {filteredRecipes.length} recipes to explore
+              {showFavorites && isLoadingFavorites
+                ? "Loading your saved favorites..."
+                : showFavorites
+                  ? `${filteredRecipes.length} favorite recipes`
+                  : `${filteredRecipes.length} recipes to explore`}
             </p>
           </div>
           {category === "Popular" && (
@@ -1437,6 +1645,15 @@ export default function Home({
             </span>
           )}
         </div>
+
+        {favoritesError && (
+          <p
+            role="alert"
+            className="mb-6 rounded-xl bg-[#f8e9e6] p-3 text-sm text-[#8e4d43]"
+          >
+            {favoritesError}
+          </p>
+        )}
 
         {addingMealForDay && (
           <div
@@ -1455,7 +1672,14 @@ export default function Home({
           </div>
         )}
 
-        {filteredRecipes.length > 0 ? (
+        {showFavorites && isLoadingFavorites ? (
+          <p
+            role="status"
+            className="rounded-[22px] border border-[#e5e4dc] bg-white py-12 text-center text-sm text-[#858b7e]"
+          >
+            Loading your favorite recipes...
+          </p>
+        ) : filteredRecipes.length > 0 ? (
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {filteredRecipes.map((recipe, index) => (
               <article
@@ -1514,7 +1738,11 @@ export default function Home({
                     </button>
                     <button
                       onClick={() => toggleFavorite(recipe.id)}
-                      disabled={!authReady}
+                      disabled={
+                        !authReady ||
+                        isLoadingFavorites ||
+                        pendingFavoriteId === recipe.id
+                      }
                       className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition ${
                         favorites.includes(recipe.id)
                           ? "border-[#a5b29e] bg-[#edf1e9] text-[#526b49]"
@@ -1564,10 +1792,12 @@ export default function Home({
         ) : (
           <div className="rounded-[22px] border border-dashed border-[#d7dacd] py-20 text-center">
             <p className="text-lg font-semibold text-[#596153]">
-              No recipes found
+              {showFavorites ? "No favorite recipes yet" : "No recipes found"}
             </p>
             <p className="mt-2 text-sm text-[#969b91]">
-              Try a different search or category.
+              {showFavorites
+                ? "Use the heart on a recipe to save it here."
+                : "Try a different search or category."}
             </p>
           </div>
         )}

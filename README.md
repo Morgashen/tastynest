@@ -11,7 +11,7 @@ A recipe discovery and meal-planning app built with Next.js, Tailwind CSS, and S
 - Add recipes to a chosen weekday and remove them from the meal plan
 - Popular recipes curated from the highest-rated dishes
 - Search by recipe name or ingredient
-- Favorites and weekly meal planning
+- Saved favorites and weekly meal planning for signed-in users
 - Signed-in users can add and update their own recipe ratings
 - Supabase-ready recipes and meal plans
 - Email/password and Google sign-in
@@ -48,13 +48,14 @@ details. Keep `src/lib/additional-recipe-images.ts` and
    `http://localhost:3000/auth/callback` to the allowed redirect URLs. Add your
    production callback URL there as well when deploying.
 5. Run `supabase/schema.sql` in the Supabase SQL editor to enable public recipe
-   reads, owner-only meal plans, and owner-only recipe ratings.
+   reads, and owner-only favorites, meal plans, and recipe ratings.
 6. Start the app with `npm run dev`, then create an account or sign in at
    `/login`.
 
 Never put a Supabase service-role key in `.env.local`, any `NEXT_PUBLIC_*`
-variable, or client-side code. Meal-plan and rating isolation is enforced by
-Supabase row level security; sign-in UI alone is not the security boundary.
+variable, or client-side code. Favorite, meal-plan, and rating isolation is
+enforced by Supabase row level security; sign-in UI alone is not the security
+boundary.
 Existing meal plans without an owner remain inaccessible to normal users;
 assign them safely to an account before making them available again. The initial
 meal plan is read in a Server Component using the user's Supabase cookies;

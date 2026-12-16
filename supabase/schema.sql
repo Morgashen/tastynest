@@ -20,6 +20,13 @@ create table if not exists meal_plans (
   created_at timestamptz not null default now()
 );
 
+create table if not exists public.recipe_ratings (
+  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  recipe_key integer not null,
+  rating smallint not null check (rating between 1 and 5),
+  primary key (user_id, recipe_key)
+);
+
 alter table meal_plans
   add column if not exists user_id uuid default auth.uid()
   references auth.users(id) on delete cascade;
@@ -35,6 +42,27 @@ create unique index if not exists meal_plans_user_day_unique
 
 alter table recipes enable row level security;
 alter table meal_plans enable row level security;
+alter table public.recipe_ratings enable row level security;
+
+revoke all on table public.recipe_ratings from anon, authenticated;
+grant select, insert, update on table public.recipe_ratings to authenticated;
+
+drop policy if exists "Users can read their own recipe ratings" on public.recipe_ratings;
+drop policy if exists "Users can add their own recipe ratings" on public.recipe_ratings;
+drop policy if exists "Users can update their own recipe ratings" on public.recipe_ratings;
+
+create policy "Users can read their own recipe ratings" on public.recipe_ratings
+  for select to authenticated
+  using ((select auth.uid()) = user_id);
+
+create policy "Users can add their own recipe ratings" on public.recipe_ratings
+  for insert to authenticated
+  with check ((select auth.uid()) = user_id);
+
+create policy "Users can update their own recipe ratings" on public.recipe_ratings
+  for update to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
 
 drop policy if exists "Recipes are public" on recipes;
 create policy "Recipes are public" on recipes

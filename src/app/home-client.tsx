@@ -85,6 +85,23 @@ export type HomeProps = {
   initialPlanError: string | null;
 };
 
+type UserRecipeRatingState = {
+  userId: string;
+  recipeId: number;
+  rating: number | null;
+  error: string | null;
+  status: string | null;
+  saving: boolean;
+};
+
+function userRecipeRatingMatches(
+  state: UserRecipeRatingState | null,
+  userId: string,
+  recipeId: number,
+): state is UserRecipeRatingState {
+  return state?.userId === userId && state.recipeId === recipeId;
+}
+
 function getUserDisplayName(user: User) {
   const metadataName = [
     user.user_metadata.full_name,
@@ -832,6 +849,8 @@ export default function Home({
   const [selectedRecipe, setSelectedRecipe] = useState<Recipe | null>(null);
   const [previewVideoError, setPreviewVideoError] = useState(false);
   const [selectedServings, setSelectedServings] = useState(1);
+  const [userRatingState, setUserRatingState] =
+    useState<UserRecipeRatingState | null>(null);
   const [mealPlan, setMealPlan] = useState(initialPlanState.mealPlan);
   const [selectedDay, setSelectedDay] = useState("Friday");
   const [addingMealForDay, setAddingMealForDay] = useState<string | null>(null);
@@ -848,6 +867,21 @@ export default function Home({
   );
   const [isUpdatingPlan, setIsUpdatingPlan] = useState(false);
   const authReady = !supabase || authResolved;
+  const selectedRecipeId = selectedRecipe?.id ?? null;
+  const currentUserRatingState =
+    selectedRecipe && userId && userRecipeRatingMatches(
+      userRatingState,
+      userId,
+      selectedRecipe.id,
+    )
+      ? userRatingState
+      : null;
+  const userRating = currentUserRatingState?.rating ?? null;
+  const isLoadingRating =
+    !!selectedRecipe && authReady && !!userId && !currentUserRatingState;
+  const isSavingRating = currentUserRatingState?.saving ?? false;
+  const ratingError = currentUserRatingState?.error ?? null;
+  const ratingStatus = currentUserRatingState?.status ?? null;
 
   function openRecipe(recipe: Recipe) {
     setPreviewVideoError(false);
@@ -916,6 +950,78 @@ export default function Home({
       subscription.unsubscribe();
     };
   }, [supabase]);
+
+  useEffect(() => {
+    if (selectedRecipeId === null || !authReady || !userId || !supabase) return;
+
+    let active = true;
+
+    void (async () => {
+      try {
+        const { data, error } = await supabase
+          .from("recipe_ratings")
+          .select("rating")
+          .eq("user_id", userId)
+          .eq("recipe_key", selectedRecipeId)
+          .maybeSingle();
+
+        if (!active) return;
+        if (error) {
+          setUserRatingState({
+            userId,
+            recipeId: selectedRecipeId,
+            rating: null,
+            error: `Could not load your rating: ${error.message}`,
+            status: null,
+            saving: false,
+          });
+          return;
+        }
+        if (
+          data &&
+          (!Number.isInteger(data.rating) ||
+            data.rating < 1 ||
+            data.rating > 5)
+        ) {
+          setUserRatingState({
+            userId,
+            recipeId: selectedRecipeId,
+            rating: null,
+            error: "Your saved rating contains invalid data.",
+            status: null,
+            saving: false,
+          });
+          return;
+        }
+
+        setUserRatingState({
+          userId,
+          recipeId: selectedRecipeId,
+          rating: data?.rating ?? null,
+          error: null,
+          status: null,
+          saving: false,
+        });
+      } catch (error) {
+        if (!active) return;
+        setUserRatingState({
+          userId,
+          recipeId: selectedRecipeId,
+          rating: null,
+          error:
+            error instanceof Error
+              ? `Could not load your rating: ${error.message}`
+              : "Could not load your rating.",
+          status: null,
+          saving: false,
+        });
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [authReady, selectedRecipeId, supabase, userId]);
 
   useEffect(() => {
     if (!authReady || !supabase || !userId || userId === loadedUserId) return;
@@ -997,6 +1103,83 @@ export default function Home({
         ? current.filter((favoriteId) => favoriteId !== id)
         : [...current, id],
     );
+  }
+
+  async function saveRecipeRating(rating: number) {
+    const recipe = selectedRecipe;
+    if (!recipe) return;
+    if (!authReady) return;
+    if (!userId) {
+      router.push("/login");
+      return;
+    }
+    if (!supabase) {
+      setUserRatingState({
+        userId,
+        recipeId: recipe.id,
+        rating: null,
+        error: "Supabase is not configured. See the setup instructions.",
+        status: null,
+        saving: false,
+      });
+      return;
+    }
+
+    setUserRatingState({
+      userId,
+      recipeId: recipe.id,
+      rating: currentUserRatingState?.rating ?? null,
+      error: null,
+      status: null,
+      saving: true,
+    });
+    try {
+      const { error } = await supabase.from("recipe_ratings").upsert(
+        {
+          user_id: userId,
+          recipe_key: recipe.id,
+          rating,
+        },
+        { onConflict: "user_id,recipe_key" },
+      );
+
+      if (error) {
+        setUserRatingState((current) =>
+          userRecipeRatingMatches(current, userId, recipe.id)
+            ? {
+                ...current,
+                error: `Could not save your rating: ${error.message}`,
+                saving: false,
+              }
+            : current,
+        );
+        return;
+      }
+
+      setUserRatingState((current) =>
+        userRecipeRatingMatches(current, userId, recipe.id)
+          ? {
+              ...current,
+              rating,
+              status: "Your rating has been saved.",
+              saving: false,
+            }
+          : current,
+      );
+    } catch (error) {
+      setUserRatingState((current) =>
+        userRecipeRatingMatches(current, userId, recipe.id)
+          ? {
+              ...current,
+              error:
+                error instanceof Error
+                  ? `Could not save your rating: ${error.message}`
+                  : "Could not save your rating.",
+              saving: false,
+            }
+          : current,
+      );
+    }
   }
 
   async function addToPlan(recipe: Recipe) {
@@ -1467,6 +1650,87 @@ export default function Home({
               <p className="mb-6 text-[#747a6e]">
                 {selectedRecipe.description}
               </p>
+              <div className="mb-6 rounded-2xl border border-[#e5e4dc] bg-white p-4">
+                <p className="mb-3 text-sm font-bold text-[#4d5548]">
+                  Rate this recipe
+                </p>
+                {!authReady ? (
+                  <p role="status" className="text-sm text-[#858a80]">
+                    Checking your sign-in status...
+                  </p>
+                ) : !supabase ? (
+                  <p className="text-sm text-[#858a80]">
+                    Ratings are unavailable because account services are not
+                    configured.
+                  </p>
+                ) : !userId ? (
+                  <p className="text-sm text-[#747a6e]">
+                    <Link
+                      href="/login"
+                      className="font-semibold text-[#526b49] underline underline-offset-2"
+                    >
+                      Sign in
+                    </Link>{" "}
+                    to add a rating.
+                  </p>
+                ) : isLoadingRating ? (
+                  <p role="status" className="text-sm text-[#858a80]">
+                    Loading your rating...
+                  </p>
+                ) : (
+                  <>
+                    <div
+                      role="group"
+                      aria-label={`Rate ${selectedRecipe.title}`}
+                      className="flex items-center gap-1"
+                    >
+                      {[1, 2, 3, 4, 5].map((rating) => (
+                        <button
+                          key={rating}
+                          type="button"
+                          onClick={() => void saveRecipeRating(rating)}
+                          disabled={isSavingRating}
+                          aria-label={`Rate ${rating} out of 5 stars`}
+                          aria-pressed={userRating === rating}
+                          className="rounded p-1 text-[#a47c45] transition hover:bg-[#f5efe3] disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          <Star
+                            size={24}
+                            fill={
+                              userRating !== null && rating <= userRating
+                                ? "currentColor"
+                                : "none"
+                            }
+                          />
+                        </button>
+                      ))}
+                      {userRating !== null && (
+                        <span className="ml-2 text-sm text-[#747a6e]">
+                          Your rating: {userRating}/5
+                        </span>
+                      )}
+                    </div>
+                    {isSavingRating && (
+                      <p role="status" className="mt-2 text-sm text-[#858a80]">
+                        Saving your rating...
+                      </p>
+                    )}
+                  </>
+                )}
+                {ratingError && (
+                  <p
+                    role="alert"
+                    className="mt-2 text-sm text-[#8e4d43]"
+                  >
+                    {ratingError}
+                  </p>
+                )}
+                {ratingStatus && (
+                  <p role="status" className="mt-2 text-sm text-[#526b49]">
+                    {ratingStatus}
+                  </p>
+                )}
+              </div>
               <div className="mb-6 flex items-center justify-between gap-4 rounded-2xl border border-[#e5e4dc] bg-white p-4">
                 <div>
                   <p className="text-sm font-bold text-[#4d5548]">

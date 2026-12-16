@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="18" fill="#e8eee3" />
+  <path
+    d="M18.5 38.5v5a4 4 0 0 0 4 4h19a4 4 0 0 0 4-4v-5a10.5 10.5 0 0 0-4.9-20 10.5 10.5 0 0 0-17.2 0 10.5 10.5 0 0 0-4.9 20Z"
+    fill="#526b49"
+  />
+  <path
+    d="M18.5 38.5h27M25.5 29v-7m6.5 7v-9m6.5 9v-7"
+    fill="none"
+    stroke="#fbfaf7"
+    stroke-linecap="round"
+    stroke-width="3"
+  />
+</svg>

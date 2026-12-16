@@ -12,6 +12,7 @@ A recipe discovery and meal-planning app built with Next.js, Tailwind CSS, and S
 - Popular recipes curated from the highest-rated dishes
 - Search by recipe name or ingredient
 - Favorites and weekly meal planning
+- Signed-in users can add and update their own recipe ratings
 - Supabase-ready recipes and meal plans
 - Email/password and Google sign-in
 - Unique recipe photos with visible creator, source, and license credits
@@ -47,16 +48,16 @@ details. Keep `src/lib/additional-recipe-images.ts` and
    `http://localhost:3000/auth/callback` to the allowed redirect URLs. Add your
    production callback URL there as well when deploying.
 5. Run `supabase/schema.sql` in the Supabase SQL editor to enable public recipe
-   reads and owner-only meal-plan access.
+   reads, owner-only meal plans, and owner-only recipe ratings.
 6. Start the app with `npm run dev`, then create an account or sign in at
    `/login`.
 
 Never put a Supabase service-role key in `.env.local`, any `NEXT_PUBLIC_*`
-variable, or client-side code. Meal-plan isolation is enforced by Supabase row
-level security; sign-in UI alone is not the security boundary. Existing meal
-plans without an owner remain inaccessible to normal users; assign them safely
-to an account before making them available again. The initial meal plan is read
-in a Server Component using the user's Supabase cookies; interactive updates
-still rely on RLS.
+variable, or client-side code. Meal-plan and rating isolation is enforced by
+Supabase row level security; sign-in UI alone is not the security boundary.
+Existing meal plans without an owner remain inaccessible to normal users;
+assign them safely to an account before making them available again. The initial
+meal plan is read in a Server Component using the user's Supabase cookies;
+interactive updates still rely on RLS.
 Keep the Google OAuth client secret in Supabase provider settings; never put it
 in client-side code or a `NEXT_PUBLIC_*` variable.

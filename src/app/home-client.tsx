@@ -1274,10 +1274,11 @@ export default function Home({
 
         {filteredRecipes.length > 0 ? (
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {filteredRecipes.map((recipe) => (
+            {filteredRecipes.map((recipe, index) => (
               <article
                 key={recipe.id}
-                className="group overflow-hidden rounded-[22px] border border-[#e5e4dc] bg-white transition duration-300 hover:-translate-y-1 hover:shadow-[0_18px_45px_rgba(65,74,58,0.12)]"
+                style={{ animationDelay: `${Math.min(index, 8) * 45}ms` }}
+                className="recipe-card-enter group overflow-hidden rounded-[22px] border border-[#e5e4dc] bg-white transition duration-300 hover:-translate-y-1 hover:shadow-[0_18px_45px_rgba(65,74,58,0.12)]"
               >
                 <button
                   onClick={() => openRecipe(recipe)}
@@ -1391,12 +1392,12 @@ export default function Home({
 
       {selectedRecipe && (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-[#252a22]/35 p-0 backdrop-blur-sm sm:items-center sm:p-6"
+          className="modal-backdrop-enter fixed inset-0 z-50 flex items-end justify-center bg-[#252a22]/35 p-0 backdrop-blur-sm sm:items-center sm:p-6"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget) setSelectedRecipe(null);
           }}
         >
-          <div className="max-h-[92vh] w-full max-w-[760px] overflow-y-auto rounded-t-[28px] bg-[#fbfaf7] shadow-2xl sm:rounded-[28px]">
+          <div className="modal-panel-enter max-h-[92vh] w-full max-w-[760px] overflow-y-auto rounded-t-[28px] bg-[#fbfaf7] shadow-2xl sm:rounded-[28px]">
             <div className="relative h-[280px]">
               {selectedRecipe.videoPreview && !previewVideoError ? (
                 <video

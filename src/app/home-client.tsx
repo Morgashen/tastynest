@@ -15,6 +15,7 @@ import type {
 import { recipeVideos } from "@/lib/recipe-videos";
 import RecipeVideoFeed from "./recipe-video-feed";
 import RecipeVideoPlayer from "./recipe-video-player";
+import RecipeCookAlong from "./recipe-cook-along";
 import {
   CalendarDays,
   ChefHat,
@@ -855,6 +856,7 @@ export default function Home({
     null,
   );
   const [selectedRecipe, setSelectedRecipe] = useState<Recipe | null>(null);
+  const [showCookAlong, setShowCookAlong] = useState(false);
   const [selectedVideoRole, setSelectedVideoRole] =
     useState<RecipeVideoRole>("preview");
   const [showFreestyle, setShowFreestyle] = useState(false);
@@ -901,6 +903,7 @@ export default function Home({
   const ratingStatus = currentUserRatingState?.status ?? null;
 
   function openRecipe(recipe: Recipe) {
+    setShowCookAlong(false);
     setSelectedVideoRole(
       recipeVideos[recipe.id]?.preview ? "preview" : "full",
     );
@@ -2042,24 +2045,48 @@ export default function Home({
                   </li>
                 ))}
               </ul>
-              <h3 className="mb-3 text-sm font-bold text-[#4d5548]">
-                How to make it
-              </h3>
-              <ol className="mb-6 space-y-3">
-                {selectedRecipe.instructions.map((instruction, index) => (
-                  <li
-                    key={instruction}
-                    className="flex items-start gap-3 rounded-xl border border-[#e9e7df] bg-white p-3.5"
-                  >
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#e8eee3] text-xs font-bold text-[#526b49]">
-                      {index + 1}
-                    </span>
-                    <span className="pt-1 text-sm leading-6 text-[#646b60]">
-                      {instruction}
-                    </span>
-                  </li>
-                ))}
-              </ol>
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+                <h3 className="text-sm font-bold text-[#4d5548]">
+                  {showCookAlong ? "Cook along, one step at a time" : "How to make it"}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setShowCookAlong((current) => !current)}
+                  aria-pressed={showCookAlong}
+                  className="flex h-10 items-center gap-2 rounded-full border border-[#dce4d5] bg-[#edf1e9] px-4 text-sm font-bold text-[#526b49] transition hover:bg-[#e3eadc]"
+                >
+                  <ChefHat size={16} />
+                  {showCookAlong ? "Show all steps" : "Start visual cook-along"}
+                </button>
+              </div>
+              {showCookAlong ? (
+                <RecipeCookAlong
+                  recipe={selectedRecipe}
+                  ingredients={selectedRecipe.ingredients.map((ingredient) =>
+                    scaleIngredient(
+                      ingredient,
+                      selectedRecipe.servings,
+                      selectedServings,
+                    ),
+                  )}
+                />
+              ) : (
+                <ol className="mb-6 space-y-3">
+                  {selectedRecipe.instructions.map((instruction, index) => (
+                    <li
+                      key={instruction}
+                      className="flex items-start gap-3 rounded-xl border border-[#e9e7df] bg-white p-3.5"
+                    >
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#e8eee3] text-xs font-bold text-[#526b49]">
+                        {index + 1}
+                      </span>
+                      <span className="pt-1 text-sm leading-6 text-[#646b60]">
+                        {instruction}
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              )}
               <div className="mb-7 rounded-xl bg-[#f3efe5] p-4">
                 <p className="mb-1 text-xs font-bold uppercase tracking-[0.12em] text-[#987345]">
                   Cook&apos;s tip

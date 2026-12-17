@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Play, Search, Utensils, X } from "lucide-react";
+import { Play, PlayCircle, Search, Utensils, X } from "lucide-react";
 import type { Recipe, RecipeVideoRole } from "@/lib/recipe-types";
 import { recipeVideos } from "@/lib/recipe-videos";
 import RecipeVideoPlayer from "./recipe-video-player";
@@ -79,6 +79,14 @@ export default function RecipeVideoFeed({
 }) {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("All");
+  const [onlyPlayable, setOnlyPlayable] = useState(false);
+  const playableRecipeCount = useMemo(
+    () =>
+      recipes.filter(
+        (recipe) => recipeVideos[recipe.id]?.preview || recipeVideos[recipe.id]?.full,
+      ).length,
+    [recipes],
+  );
   const categories = useMemo(
     () => ["All", ...new Set(recipes.map((recipe) => recipe.category))],
     [recipes],
@@ -89,6 +97,9 @@ export default function RecipeVideoFeed({
     return recipes.filter((recipe) => {
       const matchesCategory =
         category === "All" || recipe.category === category;
+      const matchesPlayable =
+        !onlyPlayable ||
+        Boolean(recipeVideos[recipe.id]?.preview || recipeVideos[recipe.id]?.full);
       const matchesQuery =
         !normalizedQuery ||
         recipe.title.toLowerCase().includes(normalizedQuery) ||
@@ -97,9 +108,12 @@ export default function RecipeVideoFeed({
           ingredient.toLowerCase().includes(normalizedQuery),
         );
 
-      return matchesCategory && matchesQuery;
+      return matchesCategory && matchesPlayable && matchesQuery;
     });
-  }, [category, query, recipes]);
+  }, [category, onlyPlayable, query, recipes]);
+  const visiblePlayableCount = filteredRecipes.filter(
+    (recipe) => recipeVideos[recipe.id]?.preview || recipeVideos[recipe.id]?.full,
+  ).length;
 
   return (
     <section aria-labelledby="freestyle-heading" className="mt-10">
@@ -115,10 +129,32 @@ export default function RecipeVideoFeed({
           Freestyle cooking
         </h2>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-[#747a6e]">
-          Browse recipe videos and previews, then open any recipe to cook along
-          with its ingredients and steps. Search YouTube when a video hasn&apos;t
-          been curated yet.
+          Watch the recipes with curated videos, or open a recipe-specific
+          YouTube search for the rest. Every recipe also has written steps and a
+          visual cook-along guide.
         </p>
+      </div>
+
+      <div className="mb-5 flex flex-col gap-3 rounded-2xl border border-[#e5e4dc] bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-sm leading-6 text-[#697064]">
+          <span className="font-bold text-[#30382f]">{playableRecipeCount} recipes</span>
+          {" have a video ready to play. The other "}
+          {recipes.length - playableRecipeCount}
+          {" open a YouTube search for that recipe."}
+        </p>
+        <button
+          type="button"
+          onClick={() => setOnlyPlayable((current) => !current)}
+          aria-pressed={onlyPlayable}
+          className={`flex h-10 shrink-0 items-center justify-center gap-2 rounded-full px-4 text-sm font-bold transition ${
+            onlyPlayable
+              ? "bg-[#526b49] text-white"
+              : "border border-[#dce4d5] bg-[#edf1e9] text-[#526b49] hover:bg-[#e3eadc]"
+          }`}
+        >
+          <PlayCircle size={17} />
+          {onlyPlayable ? "Showing playable videos" : "Show playable videos"}
+        </button>
       </div>
 
       <div className="mb-6 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
@@ -166,6 +202,8 @@ export default function RecipeVideoFeed({
 
       <p className="mb-4 text-sm text-[#858b7e]">
         {filteredRecipes.length} {filteredRecipes.length === 1 ? "recipe" : "recipes"} to explore
+        {" · "}
+        {visiblePlayableCount} with an embedded video
       </p>
 
       {filteredRecipes.length > 0 ? (

@@ -55,6 +55,13 @@ export const recipeVideos: Partial<Record<number, RecipeVideoSet>> = {
       sourceUrl: "https://www.youtube.com/watch?v=NfsmOVBDNCo",
     },
   },
+  9: {
+    full: {
+      youtubeId: "opGy7KxeruQ",
+      title: "Bananas and Cream Oatmeal",
+      sourceUrl: "https://www.youtube.com/watch?v=opGy7KxeruQ",
+    },
+  },
   11: {
     full: {
       youtubeId: "mojEI_4_hpg",
@@ -90,11 +97,25 @@ export const recipeVideos: Partial<Record<number, RecipeVideoSet>> = {
       sourceUrl: "https://www.youtube.com/watch?v=qhCaWbWKbTE",
     },
   },
+  16: {
+    full: {
+      youtubeId: "qf01maLQTVg",
+      title: "Weeknight Crispy Ground Beef Tacos",
+      sourceUrl: "https://www.youtube.com/watch?v=qf01maLQTVg",
+    },
+  },
   17: {
     full: {
       youtubeId: "2XOXQBVdafw",
       title: "Honey Garlic Tofu Stir-Fry",
       sourceUrl: "https://www.youtube.com/watch?v=2XOXQBVdafw",
+    },
+  },
+  18: {
+    full: {
+      youtubeId: "FfunvbJtQGg",
+      title: "Creamy Tuscan Gnocchi",
+      sourceUrl: "https://www.youtube.com/watch?v=FfunvbJtQGg",
     },
   },
 };

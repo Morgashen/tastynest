@@ -55,7 +55,7 @@ revoke all on table public.meal_plans from anon, authenticated;
 grant select, insert, update, delete on table public.meal_plans to authenticated;
 
 revoke all on table public.favorite_recipes from anon, authenticated;
-grant select, insert, delete on table public.favorite_recipes to authenticated;
+grant select, insert, update, delete on table public.favorite_recipes to authenticated;
 
 revoke all on table public.recipe_ratings from anon, authenticated;
 grant select, insert, update on table public.recipe_ratings to authenticated;
@@ -85,6 +85,7 @@ create policy "Users can delete their own meal plans" on public.meal_plans
 
 drop policy if exists "Users can read their own favorites" on public.favorite_recipes;
 drop policy if exists "Users can add their own favorites" on public.favorite_recipes;
+drop policy if exists "Users can update their own favorites" on public.favorite_recipes;
 drop policy if exists "Users can delete their own favorites" on public.favorite_recipes;
 
 create policy "Users can read their own favorites" on public.favorite_recipes
@@ -93,6 +94,11 @@ create policy "Users can read their own favorites" on public.favorite_recipes
 
 create policy "Users can add their own favorites" on public.favorite_recipes
   for insert to authenticated
+  with check ((select auth.uid()) = user_id);
+
+create policy "Users can update their own favorites" on public.favorite_recipes
+  for update to authenticated
+  using ((select auth.uid()) = user_id)
   with check ((select auth.uid()) = user_id);
 
 create policy "Users can delete their own favorites" on public.favorite_recipes

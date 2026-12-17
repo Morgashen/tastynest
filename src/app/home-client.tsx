@@ -3,16 +3,32 @@
 import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import type { User } from "@supabase/supabase-js";
 import { createClient as createSupabaseClient } from "@/lib/supabase/client";
 import { additionalRecipes } from "@/lib/additional-recipes";
-import type { Recipe, RecipeImageCredit } from "@/lib/recipe-types";
+import type {
+  Recipe,
+  RecipeImageCredit,
+  RecipeVideoRole,
+} from "@/lib/recipe-types";
+import { recipeVideos } from "@/lib/recipe-videos";
+const RecipeVideoFeed = dynamic(() => import("./recipe-video-feed"), {
+  loading: () => (
+    <p className="mt-10 rounded-2xl border border-[#e5e4dc] bg-white p-6 text-center text-sm text-[#697064]">
+      Loading recipe videos...
+    </p>
+  ),
+});
+const RecipeVideoPlayer = dynamic(() => import("./recipe-video-player"));
+const RecipeCookAlong = dynamic(() => import("./recipe-cook-along"));
 import {
   CalendarDays,
   ChefHat,
   Flame,
   Heart,
+  House,
   LogIn,
   LogOut,
   Minus,
@@ -139,12 +155,6 @@ const featuredRecipes: Recipe[] = [
     rating: 4.9,
     image:
       "https://images.unsplash.com/photo-1473093295043-cdd812d0e601?auto=format&fit=crop&w=900&q=85",
-    videoPreview: {
-      title: "Serving Parmesan cheese in spaghetti bolognese",
-      url: "https://assets.mixkit.co/videos/12171/12171-360.mp4",
-      sourceUrl:
-        "https://mixkit.co/free-stock-video/serving-parmesan-cheese-in-spaghetti-bolognese-close-up-engraving-12171/",
-    },
     ingredients: [
       "200 g dried pasta",
       "1 tbsp olive oil",
@@ -258,12 +268,6 @@ const featuredRecipes: Recipe[] = [
     rating: 4.8,
     image:
       "https://images.unsplash.com/photo-1488477181946-6428a0291777?auto=format&fit=crop&w=900&q=85",
-    videoPreview: {
-      title: "Preparing a bowl with yogurt and fruit",
-      url: "https://assets.mixkit.co/videos/43925/43925-360.mp4",
-      sourceUrl:
-        "https://mixkit.co/free-stock-video/preparing-a-bowl-with-yogurt-and-fruit-43925/",
-    },
     ingredients: [
       "300 g thick Greek yogurt",
       "75 g blueberries",
@@ -290,12 +294,6 @@ const featuredRecipes: Recipe[] = [
     rating: 4.6,
     image:
       "https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&w=900&q=85",
-    videoPreview: {
-      title: "Top view of a woman slicing vegetables",
-      url: "https://assets.mixkit.co/videos/40524/40524-360.mp4",
-      sourceUrl:
-        "https://mixkit.co/free-stock-video/top-view-of-a-woman-slicing-vegetables-40524/",
-    },
     ingredients: [
       "2 ripe tomatoes, cut into wedges",
       "1/2 cucumber, thickly sliced",
@@ -866,7 +864,10 @@ export default function Home({
     null,
   );
   const [selectedRecipe, setSelectedRecipe] = useState<Recipe | null>(null);
-  const [previewVideoError, setPreviewVideoError] = useState(false);
+  const [showCookAlong, setShowCookAlong] = useState(false);
+  const [selectedVideoRole, setSelectedVideoRole] =
+    useState<RecipeVideoRole>("preview");
+  const [showFreestyle, setShowFreestyle] = useState(false);
   const [selectedServings, setSelectedServings] = useState(1);
   const [userRatingState, setUserRatingState] =
     useState<UserRecipeRatingState | null>(null);
@@ -910,7 +911,10 @@ export default function Home({
   const ratingStatus = currentUserRatingState?.status ?? null;
 
   function openRecipe(recipe: Recipe) {
-    setPreviewVideoError(false);
+    setShowCookAlong(false);
+    setSelectedVideoRole(
+      recipeVideos[recipe.id]?.preview ? "preview" : "full",
+    );
     setSelectedServings(recipe.servings);
     setSelectedRecipe(recipe);
   }
@@ -1218,10 +1222,9 @@ export default function Home({
             .delete()
             .eq("user_id", userId)
             .eq("recipe_key", id)
-        : await supabase.from("favorite_recipes").upsert(
-            { user_id: userId, recipe_key: id },
-            { onConflict: "user_id,recipe_key" },
-          );
+        : await supabase
+            .from("favorite_recipes")
+            .insert({ user_id: userId, recipe_key: id });
 
       if (result.error) {
         setUserFavoritesState((current) =>
@@ -1276,8 +1279,23 @@ export default function Home({
     }
 
     setShowFavorites(true);
+    setShowFreestyle(false);
     setCategory("All");
     setQuery("");
+  }
+
+  function goToDiscover() {
+    setShowFavorites(false);
+    setShowFreestyle(false);
+    setCategory("All");
+    setQuery("");
+    setSelectedRecipe(null);
+    setAddingMealForDay(null);
+    window.requestAnimationFrame(() => {
+      document
+        .getElementById("discover")
+        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
   }
 
   async function saveRecipeRating(rating: number) {
@@ -1470,12 +1488,13 @@ export default function Home({
     <main className="min-h-screen bg-[#fbfaf7]">
       <header className="sticky top-0 z-30 border-b border-[#e8e5dc] bg-[#fbfaf7]/95 backdrop-blur">
         <div className="mx-auto flex h-20 max-w-[1180px] items-center justify-between px-6">
-          <button
-            className="flex items-center gap-2"
-            onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-            aria-label="Go to top"
+          <Link
+            href="/#discover"
+            className="group flex items-center gap-2 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#526b49]"
+            onClick={goToDiscover}
+            aria-label="TastyNest home"
           >
-            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#e8eee3] text-[#4f6845]">
+            <span className="brand-mark-motion flex h-10 w-10 items-center justify-center rounded-full bg-[#e8eee3] text-[#4f6845] transition-transform group-hover:scale-110">
               <ChefHat size={21} strokeWidth={1.8} />
             </span>
             <span
@@ -1484,10 +1503,16 @@ export default function Home({
             >
               tastynest
             </span>
-          </button>
+          </Link>
 
           <nav className="hidden items-center gap-8 text-sm font-medium text-[#697064] md:flex">
-            <button className="text-[#2f4230]">Discover</button>
+            <Link
+              href="/#discover"
+              onClick={goToDiscover}
+              className="text-[#2f4230]"
+            >
+              Discover
+            </Link>
             <button onClick={() => setShowPlanner(true)}>Meal plan</button>
             <button
               type="button"
@@ -1500,6 +1525,15 @@ export default function Home({
           </nav>
 
           <div className="flex items-center gap-2">
+            <Link
+              href="/#discover"
+              onClick={goToDiscover}
+              className="flex h-10 items-center gap-1.5 rounded-full border border-[#dedfd6] px-3 text-sm font-semibold text-[#697064] transition hover:border-[#bdc5b6] md:hidden"
+              aria-label="Discover recipes"
+            >
+              <House size={16} />
+              <span>Discover</span>
+            </Link>
             {userId ? (
               <>
                 <span
@@ -1554,7 +1588,10 @@ export default function Home({
         </div>
       </header>
 
-      <section className="mx-auto max-w-[1180px] px-6 pb-10 pt-14">
+      <section
+        id="discover"
+        className="mx-auto max-w-[1180px] scroll-mt-24 px-6 pb-10 pt-14"
+      >
         <div className="mb-10">
           <p className="mb-3 text-xs font-bold uppercase tracking-[0.24em] text-[#9a9f93]">
             Find your next favorite
@@ -1576,75 +1613,110 @@ export default function Home({
           </p>
         )}
 
-        <div className="mb-9 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-          <div className="flex w-full max-w-[520px] items-center rounded-full border border-[#dedfd6] bg-white px-5 shadow-[0_5px_24px_rgba(53,65,48,0.04)]">
-            <Search size={18} className="text-[#9da497]" />
-            <input
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search recipes or ingredients"
-              className="h-13 w-full bg-transparent px-3 text-sm outline-none placeholder:text-[#a4a89e]"
-            />
-            {query && (
-              <button
-                onClick={() => setQuery("")}
-                className="text-[#969b90]"
-                aria-label="Clear search"
+        <div
+          role="group"
+          aria-label="Choose how to browse recipes"
+          className="mb-7 flex w-fit gap-1 rounded-full border border-[#e3e4dc] bg-white p-1"
+        >
+          <button
+            type="button"
+            onClick={() => setShowFreestyle(false)}
+            aria-pressed={!showFreestyle}
+            className={`rounded-full px-4 py-2 text-sm font-semibold transition ${
+              !showFreestyle
+                ? "bg-[#526b49] text-white"
+                : "text-[#697064] hover:bg-[#f5f5f0]"
+            }`}
+          >
+            Recipes
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowFreestyle(true)}
+            aria-pressed={showFreestyle}
+            className={`rounded-full px-4 py-2 text-sm font-semibold transition ${
+              showFreestyle
+                ? "bg-[#526b49] text-white"
+                : "text-[#697064] hover:bg-[#f5f5f0]"
+            }`}
+          >
+            Freestyle videos
+          </button>
+        </div>
+
+        {!showFreestyle && (
+          <div className="mb-9 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+            <div className="flex w-full max-w-[520px] items-center rounded-full border border-[#dedfd6] bg-white px-5 shadow-[0_5px_24px_rgba(53,65,48,0.04)]">
+              <Search size={18} className="text-[#9da497]" />
+              <input
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Search recipes or ingredients"
+                className="h-13 w-full bg-transparent px-3 text-sm outline-none placeholder:text-[#a4a89e]"
+              />
+              {query && (
+                <button
+                  onClick={() => setQuery("")}
+                  className="text-[#969b90]"
+                  aria-label="Clear search"
+                >
+                  <X size={16} />
+                </button>
+              )}
+            </div>
+
+            <div className="flex gap-2 overflow-x-auto pb-1">
+              {categories.map((item) => (
+                <button
+                  key={item}
+                  onClick={() => {
+                    setCategory(item);
+                    setShowFavorites(false);
+                  }}
+                  className={`h-10 whitespace-nowrap rounded-full px-5 text-sm font-semibold transition ${
+                    category === item
+                      ? "bg-[#526b49] text-white"
+                      : "border border-[#dedfd6] bg-white text-[#73796e] hover:border-[#bdc5b6]"
+                  }`}
+                >
+                  {item}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {!showFreestyle && (
+          <div className="mb-5 flex items-center justify-between">
+            <div>
+              <h2
+                className="text-[27px] font-semibold text-[#30382f]"
+                style={{ fontFamily: "var(--font-playfair)" }}
               >
-                <X size={16} />
-              </button>
+                {showFavorites
+                  ? "My favorite recipes"
+                  : category === "Popular"
+                    ? "Most-loved recipes"
+                    : category === "All"
+                      ? "Fresh from the kitchen"
+                      : `${category} favorites`}
+              </h2>
+              <p className="mt-1 text-sm text-[#858b7e]">
+                {showFavorites && isLoadingFavorites
+                  ? "Loading your saved favorites..."
+                  : showFavorites
+                    ? `${filteredRecipes.length} favorite recipes`
+                    : `${filteredRecipes.length} recipes to explore`}
+              </p>
+            </div>
+            {category === "Popular" && (
+              <span className="hidden items-center gap-1.5 rounded-full bg-[#f5efe3] px-3 py-2 text-xs font-semibold text-[#9a743b] sm:flex">
+                <Flame size={14} />
+                Rated 4.8+
+              </span>
             )}
           </div>
-
-          <div className="flex gap-2 overflow-x-auto pb-1">
-            {categories.map((item) => (
-              <button
-                key={item}
-                onClick={() => {
-                  setCategory(item);
-                  setShowFavorites(false);
-                }}
-                className={`h-10 whitespace-nowrap rounded-full px-5 text-sm font-semibold transition ${
-                  category === item
-                    ? "bg-[#526b49] text-white"
-                    : "border border-[#dedfd6] bg-white text-[#73796e] hover:border-[#bdc5b6]"
-                }`}
-              >
-                {item}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="mb-5 flex items-center justify-between">
-          <div>
-            <h2
-              className="text-[27px] font-semibold text-[#30382f]"
-              style={{ fontFamily: "var(--font-playfair)" }}
-            >
-              {showFavorites
-                ? "My favorite recipes"
-                : category === "Popular"
-                ? "Most-loved recipes"
-                : category === "All"
-                  ? "Fresh from the kitchen"
-                  : `${category} favorites`}
-            </h2>
-            <p className="mt-1 text-sm text-[#858b7e]">
-              {showFavorites && isLoadingFavorites
-                ? "Loading your saved favorites..."
-                : showFavorites
-                  ? `${filteredRecipes.length} favorite recipes`
-                  : `${filteredRecipes.length} recipes to explore`}
-            </p>
-          </div>
-          {category === "Popular" && (
-            <span className="hidden items-center gap-1.5 rounded-full bg-[#f5efe3] px-3 py-2 text-xs font-semibold text-[#9a743b] sm:flex">
-              <Flame size={14} />
-              Rated 4.8+
-            </span>
-          )}
-        </div>
+        )}
 
         {favoritesError && (
           <p
@@ -1672,7 +1744,9 @@ export default function Home({
           </div>
         )}
 
-        {showFavorites && isLoadingFavorites ? (
+        {showFreestyle ? (
+          <RecipeVideoFeed recipes={recipes} onOpenRecipe={openRecipe} />
+        ) : showFavorites && isLoadingFavorites ? (
           <p
             role="status"
             className="rounded-[22px] border border-[#e5e4dc] bg-white py-12 text-center text-sm text-[#858b7e]"
@@ -1685,13 +1759,15 @@ export default function Home({
               <article
                 key={recipe.id}
                 style={{ animationDelay: `${Math.min(index, 8) * 45}ms` }}
-                className="recipe-card-enter group overflow-hidden rounded-[22px] border border-[#e5e4dc] bg-white transition duration-300 hover:-translate-y-1 hover:shadow-[0_18px_45px_rgba(65,74,58,0.12)]"
+                className="recipe-card-enter group relative overflow-hidden rounded-[22px] border border-[#e5e4dc] bg-white transition duration-300 hover:-translate-y-1 hover:shadow-[0_18px_45px_rgba(65,74,58,0.12)]"
               >
                 <button
+                  type="button"
                   onClick={() => openRecipe(recipe)}
-                  className="relative block h-[230px] w-full overflow-hidden"
-                  aria-label={`View ${recipe.title}`}
-                >
+                  className="absolute inset-0 z-10 rounded-[22px] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#526b49]"
+                  aria-label={`Open ${recipe.title} recipe`}
+                />
+                <div className="pointer-events-none relative h-[230px] w-full overflow-hidden">
                   <Image
                     src={recipe.image}
                     alt={recipe.title}
@@ -1708,42 +1784,41 @@ export default function Home({
                       Popular
                     </span>
                   )}
-                  {recipe.videoPreview && (
-                    <span className="absolute bottom-4 left-4 flex items-center gap-1.5 rounded-full bg-[#fbfaf7]/95 px-3 py-1.5 text-xs font-bold text-[#526b49] backdrop-blur">
-                      <Play size={13} fill="currentColor" />
-                      Video preview
-                    </span>
-                  )}
-                </button>
+                  <span className="absolute bottom-4 left-4 flex items-center gap-1.5 rounded-full bg-[#fbfaf7]/95 px-3 py-1.5 text-xs font-bold text-[#526b49] backdrop-blur">
+                    <Play size={13} fill="currentColor" />
+                    {recipeVideos[recipe.id]?.preview ||
+                    recipeVideos[recipe.id]?.full
+                      ? "Watch video"
+                      : "Find a video"}
+                  </span>
+                </div>
 
                 {recipe.imageCredit && (
-                  <RecipeImageAttribution
-                    credit={recipe.imageCredit}
-                    className="px-5 pt-3 text-[10px] leading-4 text-[#858b7e]"
-                  />
+                  <div className="pointer-events-auto relative z-20">
+                    <RecipeImageAttribution
+                      credit={recipe.imageCredit}
+                      className="px-5 pt-3 text-[10px] leading-4 text-[#858b7e]"
+                    />
+                  </div>
                 )}
 
-                <div className="p-5">
+                <div className="pointer-events-none relative z-20 p-5">
                   <div className="mb-2 flex items-start justify-between gap-4">
-                    <button
-                      onClick={() => openRecipe(recipe)}
-                      className="text-left"
+                    <h2
+                      className="text-[22px] leading-tight font-semibold text-[#30382f]"
+                      style={{ fontFamily: "var(--font-playfair)" }}
                     >
-                      <h2
-                        className="text-[22px] leading-tight font-semibold text-[#30382f]"
-                        style={{ fontFamily: "var(--font-playfair)" }}
-                      >
-                        {recipe.title}
-                      </h2>
-                    </button>
+                      {recipe.title}
+                    </h2>
                     <button
+                      type="button"
                       onClick={() => toggleFavorite(recipe.id)}
                       disabled={
                         !authReady ||
                         isLoadingFavorites ||
                         pendingFavoriteId === recipe.id
                       }
-                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition ${
+                      className={`pointer-events-auto flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition ${
                         favorites.includes(recipe.id)
                           ? "border-[#a5b29e] bg-[#edf1e9] text-[#526b49]"
                           : "border-[#e3e4dc] text-[#969b91] hover:text-[#526b49]"
@@ -1811,56 +1886,42 @@ export default function Home({
           }}
         >
           <div className="modal-panel-enter max-h-[92vh] w-full max-w-[760px] overflow-y-auto rounded-t-[28px] bg-[#fbfaf7] shadow-2xl sm:rounded-[28px]">
-            <div className="relative h-[280px]">
-              {selectedRecipe.videoPreview && !previewVideoError ? (
-                <video
-                  key={selectedRecipe.id}
-                  controls
-                  preload="none"
-                  poster={selectedRecipe.image}
-                  onError={() => setPreviewVideoError(true)}
-                  className="h-full w-full bg-[#222] object-contain"
-                  aria-label={`${selectedRecipe.title} video preview`}
+            <div className="p-6 pb-0 sm:p-8 sm:pb-0">
+              <div className="mb-4 flex items-center justify-between gap-4">
+                <div
+                  role="group"
+                  aria-label={`${selectedRecipe.title} video type`}
+                  className="flex gap-2"
                 >
-                  <source
-                    src={selectedRecipe.videoPreview.url}
-                    type="video/mp4"
-                  />
-                  Your browser does not support embedded videos.
-                </video>
-              ) : (
-                <Image
-                  src={selectedRecipe.image}
-                  alt={selectedRecipe.title}
-                  fill
-                  sizes="(max-width: 760px) 100vw, 760px"
-                  className="h-full w-full object-cover"
-                />
-              )}
-              <button
-                onClick={() => setSelectedRecipe(null)}
-                className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-[#5d6458] backdrop-blur"
-                aria-label="Close"
-              >
-                <X size={18} />
-              </button>
+                  {(["preview", "full"] as const).map((role) => (
+                    <button
+                      key={role}
+                      type="button"
+                      onClick={() => setSelectedVideoRole(role)}
+                      aria-pressed={selectedVideoRole === role}
+                      className={`rounded-full px-4 py-2 text-xs font-bold transition ${
+                        selectedVideoRole === role
+                          ? "bg-[#526b49] text-white"
+                          : "border border-[#dedfd6] bg-white text-[#697064]"
+                      }`}
+                    >
+                      {role === "preview" ? "Preview" : "Full tutorial"}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  onClick={() => setSelectedRecipe(null)}
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-[#5d6458] shadow-sm ring-1 ring-[#e5e4dc]"
+                  aria-label="Close"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+              <RecipeVideoPlayer
+                recipe={selectedRecipe}
+                role={selectedVideoRole}
+              />
             </div>
-            {selectedRecipe.videoPreview && (
-              <p
-                role={previewVideoError ? "status" : undefined}
-                className="px-6 pt-3 text-[10px] leading-4 text-[#858b7e] sm:px-8"
-              >
-                {previewVideoError ? "Video preview unavailable. " : "Video: "}
-                <a
-                  href={selectedRecipe.videoPreview.sourceUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="underline underline-offset-2"
-                >
-                  {selectedRecipe.videoPreview.title} — Mixkit
-                </a>
-              </p>
-            )}
             {selectedRecipe.imageCredit && (
               <RecipeImageAttribution
                 credit={selectedRecipe.imageCredit}
@@ -2025,24 +2086,48 @@ export default function Home({
                   </li>
                 ))}
               </ul>
-              <h3 className="mb-3 text-sm font-bold text-[#4d5548]">
-                How to make it
-              </h3>
-              <ol className="mb-6 space-y-3">
-                {selectedRecipe.instructions.map((instruction, index) => (
-                  <li
-                    key={instruction}
-                    className="flex items-start gap-3 rounded-xl border border-[#e9e7df] bg-white p-3.5"
-                  >
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#e8eee3] text-xs font-bold text-[#526b49]">
-                      {index + 1}
-                    </span>
-                    <span className="pt-1 text-sm leading-6 text-[#646b60]">
-                      {instruction}
-                    </span>
-                  </li>
-                ))}
-              </ol>
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+                <h3 className="text-sm font-bold text-[#4d5548]">
+                  {showCookAlong ? "Cook along, one step at a time" : "How to make it"}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setShowCookAlong((current) => !current)}
+                  aria-pressed={showCookAlong}
+                  className="flex h-10 items-center gap-2 rounded-full border border-[#dce4d5] bg-[#edf1e9] px-4 text-sm font-bold text-[#526b49] transition hover:bg-[#e3eadc]"
+                >
+                  <ChefHat size={16} />
+                  {showCookAlong ? "Show all steps" : "Start visual cook-along"}
+                </button>
+              </div>
+              {showCookAlong ? (
+                <RecipeCookAlong
+                  recipe={selectedRecipe}
+                  ingredients={selectedRecipe.ingredients.map((ingredient) =>
+                    scaleIngredient(
+                      ingredient,
+                      selectedRecipe.servings,
+                      selectedServings,
+                    ),
+                  )}
+                />
+              ) : (
+                <ol className="mb-6 space-y-3">
+                  {selectedRecipe.instructions.map((instruction, index) => (
+                    <li
+                      key={instruction}
+                      className="flex items-start gap-3 rounded-xl border border-[#e9e7df] bg-white p-3.5"
+                    >
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#e8eee3] text-xs font-bold text-[#526b49]">
+                        {index + 1}
+                      </span>
+                      <span className="pt-1 text-sm leading-6 text-[#646b60]">
+                        {instruction}
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              )}
               <div className="mb-7 rounded-xl bg-[#f3efe5] p-4">
                 <p className="mb-1 text-xs font-bold uppercase tracking-[0.12em] text-[#987345]">
                   Cook&apos;s tip

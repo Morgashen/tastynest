@@ -8,10 +8,17 @@ export type RecipeImageCredit = {
   licenseUrl: string;
 };
 
-export type RecipeVideoPreview = {
+export type RecipeVideoRole = "preview" | "full";
+
+export type RecipeVideoLink = {
+  youtubeId: string;
   title: string;
-  url: string;
   sourceUrl: string;
+};
+
+export type RecipeVideoSet = {
+  preview?: RecipeVideoLink;
+  full?: RecipeVideoLink;
 };
 
 export type Recipe = {
@@ -24,7 +31,6 @@ export type Recipe = {
   rating: number;
   image: string;
   imageCredit?: RecipeImageCredit;
-  videoPreview?: RecipeVideoPreview;
   ingredients: string[];
   instructions: string[];
   tip: string;

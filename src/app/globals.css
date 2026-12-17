@@ -40,6 +40,23 @@ button {
   }
 }
 
+@keyframes brand-mark-motion {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0);
+  }
+
+  50% {
+    transform: translateY(-2px) rotate(-4deg);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .brand-mark-motion {
+    animation: brand-mark-motion 3.2s ease-in-out infinite;
+  }
+}
+
 @keyframes modal-backdrop-enter {
   from {
     opacity: 0;
@@ -77,7 +94,8 @@ button {
 @media (prefers-reduced-motion: reduce) {
   .recipe-card-enter,
   .modal-backdrop-enter,
-  .modal-panel-enter {
+  .modal-panel-enter,
+  .brand-mark-motion {
     animation: none;
   }
 }

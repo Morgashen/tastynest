@@ -1211,10 +1211,9 @@ export default function Home({
             .delete()
             .eq("user_id", userId)
             .eq("recipe_key", id)
-        : await supabase.from("favorite_recipes").upsert(
-            { user_id: userId, recipe_key: id },
-            { onConflict: "user_id,recipe_key" },
-          );
+        : await supabase
+            .from("favorite_recipes")
+            .insert({ user_id: userId, recipe_key: id });
 
       if (result.error) {
         setUserFavoritesState((current) =>

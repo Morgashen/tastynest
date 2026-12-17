@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import type { User } from "@supabase/supabase-js";
 import { createClient as createSupabaseClient } from "@/lib/supabase/client";
@@ -13,9 +14,15 @@ import type {
   RecipeVideoRole,
 } from "@/lib/recipe-types";
 import { recipeVideos } from "@/lib/recipe-videos";
-import RecipeVideoFeed from "./recipe-video-feed";
-import RecipeVideoPlayer from "./recipe-video-player";
-import RecipeCookAlong from "./recipe-cook-along";
+const RecipeVideoFeed = dynamic(() => import("./recipe-video-feed"), {
+  loading: () => (
+    <p className="mt-10 rounded-2xl border border-[#e5e4dc] bg-white p-6 text-center text-sm text-[#697064]">
+      Loading recipe videos...
+    </p>
+  ),
+});
+const RecipeVideoPlayer = dynamic(() => import("./recipe-video-player"));
+const RecipeCookAlong = dynamic(() => import("./recipe-cook-along"));
 import {
   CalendarDays,
   ChefHat,

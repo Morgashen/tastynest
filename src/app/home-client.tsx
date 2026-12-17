@@ -1291,7 +1291,11 @@ export default function Home({
     setQuery("");
     setSelectedRecipe(null);
     setAddingMealForDay(null);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.requestAnimationFrame(() => {
+      document
+        .getElementById("discover")
+        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
   }
 
   async function saveRecipeRating(rating: number) {
@@ -1484,13 +1488,13 @@ export default function Home({
     <main className="min-h-screen bg-[#fbfaf7]">
       <header className="sticky top-0 z-30 border-b border-[#e8e5dc] bg-[#fbfaf7]/95 backdrop-blur">
         <div className="mx-auto flex h-20 max-w-[1180px] items-center justify-between px-6">
-          <button
-            type="button"
-            className="flex items-center gap-2 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#526b49]"
+          <Link
+            href="/#discover"
+            className="group flex items-center gap-2 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#526b49]"
             onClick={goToDiscover}
             aria-label="TastyNest home"
           >
-            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#e8eee3] text-[#4f6845]">
+            <span className="brand-mark-motion flex h-10 w-10 items-center justify-center rounded-full bg-[#e8eee3] text-[#4f6845] transition-transform group-hover:scale-110">
               <ChefHat size={21} strokeWidth={1.8} />
             </span>
             <span
@@ -1499,16 +1503,16 @@ export default function Home({
             >
               tastynest
             </span>
-          </button>
+          </Link>
 
           <nav className="hidden items-center gap-8 text-sm font-medium text-[#697064] md:flex">
-            <button
-              type="button"
+            <Link
+              href="/#discover"
               onClick={goToDiscover}
               className="text-[#2f4230]"
             >
               Discover
-            </button>
+            </Link>
             <button onClick={() => setShowPlanner(true)}>Meal plan</button>
             <button
               type="button"
@@ -1521,15 +1525,15 @@ export default function Home({
           </nav>
 
           <div className="flex items-center gap-2">
-            <button
-              type="button"
+            <Link
+              href="/#discover"
               onClick={goToDiscover}
               className="flex h-10 items-center gap-1.5 rounded-full border border-[#dedfd6] px-3 text-sm font-semibold text-[#697064] transition hover:border-[#bdc5b6] md:hidden"
               aria-label="Discover recipes"
             >
               <House size={16} />
               <span>Discover</span>
-            </button>
+            </Link>
             {userId ? (
               <>
                 <span
@@ -1584,7 +1588,10 @@ export default function Home({
         </div>
       </header>
 
-      <section className="mx-auto max-w-[1180px] px-6 pb-10 pt-14">
+      <section
+        id="discover"
+        className="mx-auto max-w-[1180px] scroll-mt-24 px-6 pb-10 pt-14"
+      >
         <div className="mb-10">
           <p className="mb-3 text-xs font-bold uppercase tracking-[0.24em] text-[#9a9f93]">
             Find your next favorite

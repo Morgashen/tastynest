@@ -21,6 +21,7 @@ import {
   ChefHat,
   Flame,
   Heart,
+  House,
   LogIn,
   LogOut,
   Minus,
@@ -1276,6 +1277,16 @@ export default function Home({
     setQuery("");
   }
 
+  function goToDiscover() {
+    setShowFavorites(false);
+    setShowFreestyle(false);
+    setCategory("All");
+    setQuery("");
+    setSelectedRecipe(null);
+    setAddingMealForDay(null);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
   async function saveRecipeRating(rating: number) {
     const recipe = selectedRecipe;
     if (!recipe) return;
@@ -1467,9 +1478,10 @@ export default function Home({
       <header className="sticky top-0 z-30 border-b border-[#e8e5dc] bg-[#fbfaf7]/95 backdrop-blur">
         <div className="mx-auto flex h-20 max-w-[1180px] items-center justify-between px-6">
           <button
-            className="flex items-center gap-2"
-            onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-            aria-label="Go to top"
+            type="button"
+            className="flex items-center gap-2 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#526b49]"
+            onClick={goToDiscover}
+            aria-label="TastyNest home"
           >
             <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#e8eee3] text-[#4f6845]">
               <ChefHat size={21} strokeWidth={1.8} />
@@ -1483,7 +1495,13 @@ export default function Home({
           </button>
 
           <nav className="hidden items-center gap-8 text-sm font-medium text-[#697064] md:flex">
-            <button className="text-[#2f4230]">Discover</button>
+            <button
+              type="button"
+              onClick={goToDiscover}
+              className="text-[#2f4230]"
+            >
+              Discover
+            </button>
             <button onClick={() => setShowPlanner(true)}>Meal plan</button>
             <button
               type="button"
@@ -1496,6 +1514,15 @@ export default function Home({
           </nav>
 
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={goToDiscover}
+              className="flex h-10 items-center gap-1.5 rounded-full border border-[#dedfd6] px-3 text-sm font-semibold text-[#697064] transition hover:border-[#bdc5b6] md:hidden"
+              aria-label="Discover recipes"
+            >
+              <House size={16} />
+              <span>Discover</span>
+            </button>
             {userId ? (
               <>
                 <span
@@ -1718,13 +1745,15 @@ export default function Home({
               <article
                 key={recipe.id}
                 style={{ animationDelay: `${Math.min(index, 8) * 45}ms` }}
-                className="recipe-card-enter group overflow-hidden rounded-[22px] border border-[#e5e4dc] bg-white transition duration-300 hover:-translate-y-1 hover:shadow-[0_18px_45px_rgba(65,74,58,0.12)]"
+                className="recipe-card-enter group relative overflow-hidden rounded-[22px] border border-[#e5e4dc] bg-white transition duration-300 hover:-translate-y-1 hover:shadow-[0_18px_45px_rgba(65,74,58,0.12)]"
               >
                 <button
+                  type="button"
                   onClick={() => openRecipe(recipe)}
-                  className="relative block h-[230px] w-full overflow-hidden"
-                  aria-label={`View ${recipe.title}`}
-                >
+                  className="absolute inset-0 z-10 rounded-[22px] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#526b49]"
+                  aria-label={`Open ${recipe.title} recipe`}
+                />
+                <div className="pointer-events-none relative h-[230px] w-full overflow-hidden">
                   <Image
                     src={recipe.image}
                     alt={recipe.title}
@@ -1748,36 +1777,34 @@ export default function Home({
                       ? "Watch video"
                       : "Find a video"}
                   </span>
-                </button>
+                </div>
 
                 {recipe.imageCredit && (
-                  <RecipeImageAttribution
-                    credit={recipe.imageCredit}
-                    className="px-5 pt-3 text-[10px] leading-4 text-[#858b7e]"
-                  />
+                  <div className="pointer-events-auto relative z-20">
+                    <RecipeImageAttribution
+                      credit={recipe.imageCredit}
+                      className="px-5 pt-3 text-[10px] leading-4 text-[#858b7e]"
+                    />
+                  </div>
                 )}
 
-                <div className="p-5">
+                <div className="pointer-events-none relative z-20 p-5">
                   <div className="mb-2 flex items-start justify-between gap-4">
-                    <button
-                      onClick={() => openRecipe(recipe)}
-                      className="text-left"
+                    <h2
+                      className="text-[22px] leading-tight font-semibold text-[#30382f]"
+                      style={{ fontFamily: "var(--font-playfair)" }}
                     >
-                      <h2
-                        className="text-[22px] leading-tight font-semibold text-[#30382f]"
-                        style={{ fontFamily: "var(--font-playfair)" }}
-                      >
-                        {recipe.title}
-                      </h2>
-                    </button>
+                      {recipe.title}
+                    </h2>
                     <button
+                      type="button"
                       onClick={() => toggleFavorite(recipe.id)}
                       disabled={
                         !authReady ||
                         isLoadingFavorites ||
                         pendingFavoriteId === recipe.id
                       }
-                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition ${
+                      className={`pointer-events-auto flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition ${
                         favorites.includes(recipe.id)
                           ? "border-[#a5b29e] bg-[#edf1e9] text-[#526b49]"
                           : "border-[#e3e4dc] text-[#969b91] hover:text-[#526b49]"

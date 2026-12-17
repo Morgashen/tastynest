@@ -23,7 +23,14 @@ function VideoRecipeCard({
       <div className="p-3">
         <RecipeVideoPlayer recipe={recipe} role={role} compact />
       </div>
-      <div className="px-5 pb-5">
+      <div className="relative px-5 pb-5">
+        <button
+          type="button"
+          onClick={() => onOpenRecipe(recipe)}
+          aria-label={`Open ${recipe.title} recipe`}
+          className="absolute inset-0 z-10 rounded-b-[22px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#526b49]"
+        />
+        <div className="pointer-events-none relative z-20">
         <p className="mb-2 text-xs font-bold uppercase tracking-[0.16em] text-[#92998b]">
           {recipe.category} · {recipe.time} min
         </p>
@@ -43,7 +50,7 @@ function VideoRecipeCard({
               type="button"
               onClick={() => setRole(videoRole)}
               aria-pressed={role === videoRole}
-              className={`flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-bold transition ${
+              className={`pointer-events-auto flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-bold transition ${
                 role === videoRole
                   ? "bg-[#526b49] text-white"
                   : "border border-[#dedfd6] bg-white text-[#697064] hover:border-[#bdc5b6]"
@@ -61,10 +68,11 @@ function VideoRecipeCard({
         <button
           type="button"
           onClick={() => onOpenRecipe(recipe)}
-          className="flex h-11 w-full items-center justify-center gap-2 rounded-full border border-[#dce4d5] bg-[#edf1e9] text-sm font-bold text-[#526b49] transition hover:bg-[#e3eadc]"
+          className="pointer-events-auto flex h-11 w-full items-center justify-center gap-2 rounded-full border border-[#dce4d5] bg-[#edf1e9] text-sm font-bold text-[#526b49] transition hover:bg-[#e3eadc]"
         >
           Cook this recipe
         </button>
+        </div>
       </div>
     </article>
   );

@@ -1487,7 +1487,7 @@ export default function Home({
   return (
     <main className="min-h-screen bg-[#fbfaf7]">
       <header className="sticky top-0 z-30 border-b border-[#e8e5dc] bg-[#fbfaf7]/95 backdrop-blur">
-        <div className="mx-auto flex h-20 max-w-[1180px] items-center justify-between px-6">
+        <div className="mx-auto flex min-h-20 max-w-[1180px] flex-col justify-center gap-2 px-4 py-3 md:h-20 md:flex-row md:items-center md:justify-between md:gap-0 md:px-6 md:py-0">
           <Link
             href="/#discover"
             className="group flex items-center gap-2 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#526b49]"
@@ -1524,7 +1524,7 @@ export default function Home({
             </button>
           </nav>
 
-          <div className="flex items-center gap-2">
+          <div className="flex w-full items-center justify-between gap-2 md:w-auto md:justify-normal">
             <Link
               href="/#discover"
               onClick={goToDiscover}
@@ -1590,14 +1590,14 @@ export default function Home({
 
       <section
         id="discover"
-        className="mx-auto max-w-[1180px] scroll-mt-24 px-6 pb-10 pt-14"
+        className="mx-auto max-w-[1180px] scroll-mt-24 px-4 pb-10 pt-10 sm:px-6 sm:pt-14"
       >
         <div className="mb-10">
           <p className="mb-3 text-xs font-bold uppercase tracking-[0.24em] text-[#9a9f93]">
             Find your next favorite
           </p>
           <h1
-            className="max-w-2xl text-[44px] leading-[1.08] font-semibold tracking-tight text-[#263327] sm:text-[58px]"
+            className="max-w-2xl text-[38px] leading-[1.08] font-semibold tracking-tight text-[#263327] sm:text-[58px]"
             style={{ fontFamily: "var(--font-playfair)" }}
           >
             Recipes for every kind of day.
